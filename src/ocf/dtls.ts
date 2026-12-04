@@ -232,6 +232,9 @@ export class DtlsPskClient {
         try {
             while (true) {
                 const [contentType, fragment] = await this.nextRecord(READ_TIMEOUT_MS);
+                if (contentType === ALERT) {
+                    throw new OcfHandshakeError('TV sent DTLS alert during handshake');
+                }
                 if (contentType !== HANDSHAKE) {
                     continue;
                 }
@@ -320,6 +323,9 @@ export class DtlsPskClient {
             try {
                 while (true) {
                     const [contentType, fragment] = await this.nextRecord(READ_TIMEOUT_MS);
+                    if (contentType === ALERT) {
+                        throw new OcfHandshakeError('TV sent DTLS alert waiting for Finished');
+                    }
                     if (contentType !== HANDSHAKE) {
                         continue;
                     }
@@ -449,6 +455,9 @@ export class DtlsPskClient {
     }
 
     private decrypt(contentType: number, epoch: number, seq: number, fragment: Buffer): Buffer {
+        if (fragment.length < EXPLICIT_IV + BLOCK || (fragment.length - EXPLICIT_IV) % BLOCK !== 0) {
+            throw new OcfHandshakeError('invalid DTLS ciphertext length from the TV');
+        }
         const iv = fragment.subarray(0, EXPLICIT_IV);
         const ciphertext = fragment.subarray(EXPLICIT_IV);
         const decipher = crypto.createDecipheriv('aes-128-cbc', this.serverKey, iv);
@@ -528,10 +537,7 @@ export class DtlsPskClient {
                 const length = data.readUInt16BE(pos + 11);
                 let fragment = data.subarray(pos + RECORD_HEADER, pos + RECORD_HEADER + length);
                 pos += RECORD_HEADER + length;
-                if (contentType === ALERT) {
-                    continue;
-                }
-                if (epoch >= 1 && contentType !== CHANGE_CIPHER_SPEC) {
+                if (epoch >= 1 && contentType !== CHANGE_CIPHER_SPEC && contentType !== ALERT) {
                     fragment = this.decrypt(contentType, epoch, seq, fragment);
                 }
                 this.records.push([contentType, fragment]);
@@ -544,6 +550,9 @@ export class DtlsPskClient {
         try {
             while (true) {
                 const [contentType, fragment] = await this.nextRecord(READ_TIMEOUT_MS);
+                if (contentType === ALERT) {
+                    throw new OcfHandshakeError('TV sent DTLS alert during handshake');
+                }
                 if (contentType !== HANDSHAKE) {
                     continue;
                 }

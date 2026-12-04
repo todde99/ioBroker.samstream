@@ -617,9 +617,13 @@ export class OcfCloud {
             },
         );
         await new Promise<void>((resolve, reject) => {
-            server.once('error', reject);
+            const onStartupError = (err: Error): void => reject(err);
+            server.once('error', onStartupError);
             server.listen(port, host, () => {
-                server.off('error', reject);
+                server.off('error', onStartupError);
+                server.on('error', () => {
+                    // Prevent unhandled TLS server error from crashing the adapter
+                });
                 resolve();
             });
         });

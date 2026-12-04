@@ -53,11 +53,23 @@ interface SamstreamConfig {
     sdbCallbackBody: string;
 }
 
+const ENCRYPTED_NATIVE_KEYS = new Set<keyof SamstreamConfig>([
+    'token',
+    'ocfCaKeyPem',
+    'ocfAccessToken',
+    'ocfOwnerPskHex',
+    'notifierSecret',
+    'sdbKeyPem',
+    'certKeyPem',
+    'samsungAccountJson',
+    'sdbCallbackBody',
+]);
+
 class SamstreamAdapter extends utils.Adapter {
     private tv: SamsungTV | null = null;
     private ocfCloud: OcfCloud | null = null;
     private ocfDevice: CloudDevice | null = null;
-    private pollTimer: NodeJS.Timeout | null = null;
+    private pollTimer: ioBroker.Interval | undefined;
     private isPolling = false;
     private signInServer: http.Server | null = null;
     private signInState: string | null = null;
@@ -107,14 +119,22 @@ class SamstreamAdapter extends utils.Adapter {
         await this.poll();
         this.pollTimer = this.setInterval(() => {
             void this.poll();
-        }, intervalMs) as unknown as NodeJS.Timeout;
+        }, intervalMs);
     }
 
     private async saveNativeConfig(patch: Partial<SamstreamConfig>): Promise<void> {
         Object.assign(this.config, patch);
+        const toPersist: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(patch)) {
+            if (ENCRYPTED_NATIVE_KEYS.has(k as keyof SamstreamConfig) && typeof v === 'string' && v.length > 0) {
+                toPersist[k] = this.encrypt(v);
+            } else {
+                toPersist[k] = v;
+            }
+        }
         try {
             await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
-                native: patch as Record<string, unknown>,
+                native: toPersist,
             });
         } catch (err) {
             this.log.warn(`Failed to persist adapter config: ${String(err)}`);
@@ -144,7 +164,7 @@ class SamstreamAdapter extends utils.Adapter {
             await this.saveNativeConfig({ ocfAccessToken: accessToken });
         }
 
-        const localIp = this.cfg.ocfLocalIp || detectLocalIp() || '127.0.0.1';
+        const localIp = this.cfg.ocfLocalIp || (await detectLocalIp(this.cfg.host)) || '127.0.0.1';
         const port = this.cfg.ocfPort || 5684;
         const cis = `coaps+tcp://${localIp}:${port}`;
         return { identity, accessToken, localIp, cis };
@@ -214,6 +234,8 @@ class SamstreamAdapter extends utils.Adapter {
         }
         if (s.appId !== null) {
             await this.setState('status.appId', s.appId, true);
+        } else if (s.contentInput !== null && s.contentInput !== 'webapp') {
+            await this.setState('status.appId', '', true);
         }
         if (s.channelNumber !== null) {
             await this.setState('status.channelNumber', s.channelNumber, true);
@@ -396,21 +418,33 @@ class SamstreamAdapter extends utils.Adapter {
                 }
                 case 'control.pictureMode': {
                     const mode = String(state.val).trim();
-                    if (mode && ocf) {
+                    if (!ocf) {
+                        this.log.warn('control.pictureMode requires an active local OCF connection.');
+                        return;
+                    }
+                    if (mode) {
                         await ocf.setPictureMode(mode);
                     }
                     break;
                 }
                 case 'control.soundMode': {
                     const mode = String(state.val).trim();
-                    if (mode && ocf) {
+                    if (!ocf) {
+                        this.log.warn('control.soundMode requires an active local OCF connection.');
+                        return;
+                    }
+                    if (mode) {
                         await ocf.setSoundMode(mode);
                     }
                     break;
                 }
                 case 'control.soundOutput': {
                     const output = String(state.val).trim();
-                    if (output && ocf) {
+                    if (!ocf) {
+                        this.log.warn('control.soundOutput requires an active local OCF connection.');
+                        return;
+                    }
+                    if (output) {
                         await ocf.setSoundOutput(output);
                     }
                     break;
@@ -473,15 +507,20 @@ class SamstreamAdapter extends utils.Adapter {
     }
 
     private async onMessage(obj: ioBroker.Message): Promise<void> {
-        if (!obj || !obj.callback) {
+        if (!obj) {
             return;
         }
+        const reply = (payload: Record<string, unknown>): void => {
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, payload, obj.callback);
+            }
+        };
         const msg = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as Record<string, unknown>;
         const host = String(msg.host || this.cfg.host || '').trim();
         try {
             if (obj.command === 'pair') {
                 if (!host) {
-                    this.sendTo(obj.from, obj.command, { error: 'Bitte zuerst die TV IP-Adresse eingeben.' }, obj.callback);
+                    reply({ error: 'Bitte zuerst die TV IP-Adresse eingeben.' });
                     return;
                 }
                 const pairTv = new SamsungTV(host, {
@@ -491,34 +530,24 @@ class SamstreamAdapter extends utils.Adapter {
                 if (token) {
                     await this.saveNativeConfig({ token });
                 }
-                this.sendTo(
-                    obj.from,
-                    obj.command,
-                    { result: token ? `Gekoppelt! Token gespeichert.` : 'Verbunden (TV benötigt kein Token).' },
-                    obj.callback,
-                );
+                reply({ result: token ? `Gekoppelt! Token gespeichert.` : 'Verbunden (TV benötigt kein Token).' });
                 return;
             }
 
             if (obj.command === 'ocfTriggerPin') {
                 if (!host) {
-                    this.sendTo(obj.from, obj.command, { error: 'Bitte zuerst die TV IP-Adresse eingeben.' }, obj.callback);
+                    reply({ error: 'Bitte zuerst die TV IP-Adresse eingeben.' });
                     return;
                 }
                 await triggerPin(host);
-                this.sendTo(
-                    obj.from,
-                    obj.command,
-                    { result: 'PIN sollte jetzt auf dem TV angezeigt werden. Bitte eingeben und Onboard klicken.' },
-                    obj.callback,
-                );
+                reply({ result: 'PIN sollte jetzt auf dem TV angezeigt werden. Bitte eingeben und Onboard klicken.' });
                 return;
             }
 
             if (obj.command === 'ocfOnboard') {
                 const pin = String(msg.pin || this.cfg.ocfPin || '').trim();
                 if (!host || !pin) {
-                    this.sendTo(obj.from, obj.command, { error: 'TV IP-Adresse und PIN sind erforderlich.' }, obj.callback);
+                    reply({ error: 'TV IP-Adresse und PIN sind erforderlich.' });
                     return;
                 }
                 if (!this.ocfCloud) {
@@ -543,18 +572,13 @@ class SamstreamAdapter extends utils.Adapter {
                 if (this.ocfCloud) {
                     this.ocfDevice = this.ocfCloud.allow('tv', accessToken, res.deviceUuid);
                 }
-                this.sendTo(
-                    obj.from,
-                    obj.command,
-                    { result: `OCF-Onboarding erfolgreich! TV (${res.deviceUuid}) verbindet sich nun lokal mit ${cis}.` },
-                    obj.callback,
-                );
+                reply({ result: `OCF-Onboarding erfolgreich! TV (${res.deviceUuid}) verbindet sich nun lokal mit ${cis}.` });
                 return;
             }
 
             if (obj.command === 'ocfRelease') {
                 if (!host || !this.cfg.ocfObtUuid || !this.cfg.ocfOwnerPskHex) {
-                    this.sendTo(obj.from, obj.command, { error: 'Keine gespeicherten OCF-Owner-Credentials vorhanden.' }, obj.callback);
+                    reply({ error: 'Keine gespeicherten OCF-Owner-Credentials vorhanden.' });
                     return;
                 }
                 await releaseTv(host, this.cfg.ocfObtUuid, this.cfg.ocfOwnerPskHex, this.cfg.ocfSecurePort || undefined);
@@ -562,12 +586,7 @@ class SamstreamAdapter extends utils.Adapter {
                     ocfOwnerPskHex: '',
                     ocfDeviceUuid: '',
                 });
-                this.sendTo(
-                    obj.from,
-                    obj.command,
-                    { result: 'TV wurde wieder für SmartThings freigegeben.' },
-                    obj.callback,
-                );
+                reply({ result: 'TV wurde wieder für SmartThings freigegeben.' });
                 return;
             }
 
@@ -583,19 +602,14 @@ class SamstreamAdapter extends utils.Adapter {
                 const icon = String(msg.icon || '');
                 const image = String(msg.image || '');
                 if (!host || !secret || !content) {
-                    this.sendTo(
-                        obj.from,
-                        obj.command,
-                        { error: 'TV IP-Adresse, Notifier-Secret und Nachrichtentext sind erforderlich.' },
-                        obj.callback,
-                    );
+                    reply({ error: 'TV IP-Adresse, Notifier-Secret und Nachrichtentext sind erforderlich.' });
                     return;
                 }
                 const res = await postNativeNotification(host, secret, title, content, { icon, image, port });
                 if (res.ok) {
-                    this.sendTo(obj.from, obj.command, { result: 'Benachrichtigung an TV gesendet!' }, obj.callback);
+                    reply({ result: 'Benachrichtigung an TV gesendet!' });
                 } else {
-                    this.sendTo(obj.from, obj.command, { error: res.error ?? 'Senden fehlgeschlagen.' }, obj.callback);
+                    reply({ error: res.error ?? 'Senden fehlgeschlagen.' });
                 }
                 return;
             }
@@ -619,30 +633,25 @@ class SamstreamAdapter extends utils.Adapter {
                         this.log.warn(`Samsung sign-in callback error: ${err.message}`);
                     },
                 );
-                this.sendTo(
-                    obj.from,
-                    obj.command,
-                    {
-                        result: `Login-Server auf Port 4794 gestartet. Bitte im Browser öffnen:\n${url}`,
-                    },
-                    obj.callback,
-                );
+                reply({
+                    result: `Login-Server auf Port 4794 gestartet. Bitte im Browser öffnen:\n${url}`,
+                });
                 return;
             }
 
             if (obj.command === 'sdbInstallApps') {
                 if (!host) {
-                    this.sendTo(obj.from, obj.command, { error: 'Bitte zuerst die TV IP-Adresse eingeben.' }, obj.callback);
+                    reply({ error: 'Bitte zuerst die TV IP-Adresse eingeben.' });
                     return;
                 }
                 const resultMsg = await this.installBundledApps(host, String(msg.sdbCallbackBody || this.cfg.sdbCallbackBody || ''));
-                this.sendTo(obj.from, obj.command, { result: resultMsg }, obj.callback);
+                reply({ result: resultMsg });
                 return;
             }
 
             if (obj.command === 'sdbUninstallApps') {
                 if (!host) {
-                    this.sendTo(obj.from, obj.command, { error: 'Bitte zuerst die TV IP-Adresse eingeben.' }, obj.callback);
+                    reply({ error: 'Bitte zuerst die TV IP-Adresse eingeben.' });
                     return;
                 }
                 const sdbKey = await this.ensureSdbKey();
@@ -654,13 +663,13 @@ class SamstreamAdapter extends utils.Adapter {
                 } finally {
                     sdb.close();
                 }
-                this.sendTo(obj.from, obj.command, { result: 'Samstream-Apps wurden vom TV deinstalliert.' }, obj.callback);
+                reply({ result: 'Samstream-Apps wurden vom TV deinstalliert.' });
                 return;
             }
 
-            this.sendTo(obj.from, obj.command, { error: `Unknown command: ${obj.command}` }, obj.callback);
+            reply({ error: `Unknown command: ${obj.command}` });
         } catch (err) {
-            this.sendTo(obj.from, obj.command, { error: String(err) }, obj.callback);
+            reply({ error: String(err) });
         }
     }
 
@@ -673,35 +682,47 @@ class SamstreamAdapter extends utils.Adapter {
         return keyPem;
     }
 
+    private parseJsonSafe<T>(raw: string | undefined): T | null {
+        if (!raw) {
+            return null;
+        }
+        try {
+            return JSON.parse(raw) as T;
+        } catch {
+            return null;
+        }
+    }
+
     private async installBundledApps(host: string, callbackBody: string): Promise<string> {
-        const sdbKey = await this.ensureSdbKey();
+        const pendingPatch: Partial<SamstreamConfig> = {};
+        let sdbKey = this.cfg.sdbKeyPem;
+        if (!sdbKey) {
+            sdbKey = generateSdbKey();
+            pendingPatch.sdbKeyPem = sdbKey;
+        }
+
         const sdb = new SdbClient(host, sdbKey);
         await sdb.connect();
         try {
             const duid = await sdb.duid();
-            if (duid !== this.cfg.sdbDuid) {
-                await this.saveNativeConfig({ sdbDuid: duid });
+            const duidChanged = duid !== this.cfg.sdbDuid;
+            if (duidChanged) {
+                pendingPatch.sdbDuid = duid;
             }
 
             let certKeyPem = this.cfg.certKeyPem;
-            let authorChain: string[] | null = this.cfg.authorChainJson
-                ? (JSON.parse(this.cfg.authorChainJson) as string[])
-                : null;
-            let distChain: string[] | null = this.cfg.distributorChainJson
-                ? (JSON.parse(this.cfg.distributorChainJson) as string[])
-                : null;
+            let authorChain = this.parseJsonSafe<string[]>(this.cfg.authorChainJson);
+            let distChain = this.parseJsonSafe<string[]>(this.cfg.distributorChainJson);
             let deviceProfileBase64 = this.cfg.deviceProfileBase64;
 
-            if (!certKeyPem || !authorChain || !distChain || this.cfg.sdbDuid !== duid) {
+            if (!certKeyPem || !authorChain || !distChain || duidChanged) {
                 let account: SamsungAccount | null = null;
                 if (callbackBody.trim()) {
                     account = parseCallbackBody(callbackBody.trim(), this.signInState ?? undefined);
-                    await this.saveNativeConfig({
-                        samsungAccountJson: JSON.stringify(account),
-                        sdbCallbackBody: '',
-                    });
-                } else if (this.cfg.samsungAccountJson) {
-                    account = JSON.parse(this.cfg.samsungAccountJson) as SamsungAccount;
+                    pendingPatch.samsungAccountJson = JSON.stringify(account);
+                    pendingPatch.sdbCallbackBody = '';
+                } else {
+                    account = this.parseJsonSafe<SamsungAccount>(this.cfg.samsungAccountJson);
                 }
                 if (!account) {
                     throw new Error(
@@ -711,24 +732,22 @@ class SamstreamAdapter extends utils.Adapter {
 
                 if (!certKeyPem) {
                     certKeyPem = generateCertKeyPem();
-                    await this.saveNativeConfig({ certKeyPem });
+                    pendingPatch.certKeyPem = certKeyPem;
                 }
                 const caDir = path.resolve(__dirname, '..', 'assets', 'ca');
                 const issued = await requestCertificates(account, certKeyPem, [duid], caDir);
                 authorChain = issued.author.chainPem;
                 distChain = issued.distributor.chainPem;
                 deviceProfileBase64 = issued.deviceProfileBase64;
-                await this.saveNativeConfig({
-                    authorChainJson: JSON.stringify(authorChain),
-                    distributorChainJson: JSON.stringify(distChain),
-                    deviceProfileBase64,
-                });
+                pendingPatch.authorChainJson = JSON.stringify(authorChain);
+                pendingPatch.distributorChainJson = JSON.stringify(distChain);
+                pendingPatch.deviceProfileBase64 = deviceProfileBase64;
             }
 
             let tvSecret = this.cfg.notifierSecret;
             if (!tvSecret) {
                 tvSecret = crypto.randomBytes(24).toString('hex');
-                await this.saveNativeConfig({ notifierSecret: tvSecret });
+                pendingPatch.notifierSecret = tvSecret;
             }
 
             const author: SigningIdentity = { keyPem: certKeyPem, chainPem: authorChain };
@@ -741,11 +760,15 @@ class SamstreamAdapter extends utils.Adapter {
 
             const wgtStamped = stampWebAppSettings(wgtRaw, { tv_secret: tvSecret });
             const wgtSigned = signPackage(wgtStamped, author, distributor);
-            await sdb.install(wgtSigned, SAMSTREAM_APP_ID, deviceProfile);
+            await sdb.install(wgtSigned, SAMSTREAM_APP_ID, deviceProfile, '.wgt');
 
             const tpkStamped = stampNotifierKey(tpkRaw, tvSecret);
             const tpkSigned = signPackage(tpkStamped, author, distributor);
-            await sdb.install(tpkSigned, NOTIFIER_APP_ID, deviceProfile);
+            await sdb.install(tpkSigned, NOTIFIER_APP_ID, deviceProfile, '.tpk');
+
+            if (Object.keys(pendingPatch).length > 0) {
+                await this.saveNativeConfig(pendingPatch);
+            }
 
             return `Samstream-WebApp & Notifier erfolgreich auf TV (DUID: ${duid}) installiert! Notifier-Secret wurde automatisch gespeichert.`;
         } finally {
@@ -761,7 +784,7 @@ class SamstreamAdapter extends utils.Adapter {
             }
             if (this.pollTimer) {
                 this.clearInterval(this.pollTimer);
-                this.pollTimer = null;
+                this.pollTimer = undefined;
             }
             this.tv?.close();
             await this.ocfCloud?.stop();

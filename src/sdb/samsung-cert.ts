@@ -256,6 +256,9 @@ export function startSignInCallbackServer(
         res.writeHead(404);
         res.end();
     });
+    server.on('error', (err) => {
+        onError(err);
+    });
     server.listen(CALLBACK_PORT, '0.0.0.0');
     return server;
 }

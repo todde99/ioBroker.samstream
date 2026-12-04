@@ -46,7 +46,10 @@ function attrEscape(value: string): string {
 }
 
 function uriEncode(name: string): string {
-    return encodeURIComponent(name).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+    return name
+        .split('/')
+        .map((seg) => encodeURIComponent(seg).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()))
+        .join('/');
 }
 
 function sha512Base64(data: Buffer): string {

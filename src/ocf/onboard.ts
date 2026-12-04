@@ -207,7 +207,7 @@ class SecureCoap {
             if (block2.length === 0) {
                 break;
             }
-            const val = block2[0].readUIntBE(0, block2[0].length);
+            const val = block2[0].length === 0 ? 0 : block2[0].readUIntBE(0, block2[0].length);
             if (((val >> 3) & 1) === 0) {
                 break;
             }
@@ -560,8 +560,32 @@ export async function releaseTv(
     }
 }
 
-/** Detect the first non-internal IPv4 address on this host. */
-export function detectLocalIp(): string | null {
+/** Detect the LAN IP that routes to `tvIp` (falls back to first non-internal IPv4). */
+export async function detectLocalIp(tvIp?: string): Promise<string | null> {
+    if (tvIp) {
+        const sock = dgram.createSocket('udp4');
+        try {
+            const routed = await new Promise<string | null>((resolve) => {
+                sock.once('error', () => resolve(null));
+                sock.connect(PLAIN_PORT, tvIp, () => {
+                    try {
+                        resolve(sock.address().address || null);
+                    } catch {
+                        resolve(null);
+                    }
+                });
+            });
+            if (routed) {
+                return routed;
+            }
+        } finally {
+            try {
+                sock.close();
+            } catch {
+                // ignore
+            }
+        }
+    }
     const nets = os.networkInterfaces();
     for (const ifaces of Object.values(nets)) {
         if (!ifaces) {

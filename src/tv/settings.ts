@@ -170,7 +170,7 @@ export class SettingsChannel {
     }
 
     private get url(): string {
-        const b64Name = Buffer.from(this.name, 'utf-8').toString('base64');
+        const b64Name = encodeURIComponent(Buffer.from(this.name, 'utf-8').toString('base64'));
         let url = `wss://${this.host}:${WS_PORT_SECURE}/api/v2/channels/${SETTINGS_ENDPOINT}?name=${b64Name}`;
         if (this.token) {
             url += `&token=${this.token}`;
@@ -228,13 +228,19 @@ export class SettingsChannel {
                     cleanup();
                     reject(new SamstreamConnectionError(`The settings channel to ${this.host} closed`));
                 };
+                const onError = (err: Error): void => {
+                    cleanup();
+                    reject(new SamstreamConnectionError(`The settings channel to ${this.host} errored: ${err.message}`));
+                };
                 const cleanup = (): void => {
                     clearTimeout(timer);
                     ws.off('message', onMessage);
                     ws.off('close', onClose);
+                    ws.off('error', onError);
                 };
                 ws.on('message', onMessage);
                 ws.on('close', onClose);
+                ws.on('error', onError);
             });
         } finally {
             ws.close();
@@ -395,14 +401,21 @@ export class SettingsChannel {
                 reject(new SamstreamConnectionError(`The settings channel to ${this.host} closed`));
             };
 
+            const onError = (err: Error): void => {
+                cleanup();
+                reject(new SamstreamConnectionError(`The settings channel to ${this.host} errored: ${err.message}`));
+            };
+
             const cleanup = (): void => {
                 clearTimeout(timer);
                 ws.off('message', onMessage);
                 ws.off('close', onClose);
+                ws.off('error', onError);
             };
 
             ws.on('message', onMessage);
             ws.on('close', onClose);
+            ws.on('error', onError);
         });
     }
 
@@ -417,6 +430,7 @@ export class SettingsChannel {
                 clearTimeout(quietTimer);
                 ws.off('message', onMessage);
                 ws.off('close', finish);
+                ws.off('error', finish);
                 resolve(updates);
             }
 
@@ -445,6 +459,7 @@ export class SettingsChannel {
 
             ws.on('message', onMessage);
             ws.on('close', finish);
+            ws.on('error', finish);
         });
     }
 }

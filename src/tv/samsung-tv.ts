@@ -376,7 +376,7 @@ export class SamsungTV {
     }
 
     private remoteUrl(): string {
-        const b64Name = Buffer.from(this.name, 'utf-8').toString('base64');
+        const b64Name = encodeURIComponent(Buffer.from(this.name, 'utf-8').toString('base64'));
         let url = `wss://${this.host}:${WS_PORT_SECURE}/api/v2/channels/samsung.remote.control?name=${b64Name}`;
         if (this._token) {
             url += `&token=${this._token}`;
@@ -536,6 +536,9 @@ export class SamsungTV {
                     if (!this.remoteWs || this.remoteWs.readyState !== WebSocket.OPEN) {
                         this.dropRemote();
                         this.remoteWs = await this.openRemote(this.timeoutMs);
+                        this.remoteWs.on('error', () => {
+                            this.dropRemote();
+                        });
                         this.remoteWs.on('close', () => {
                             this.remoteWs = null;
                         });

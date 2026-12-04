@@ -252,10 +252,17 @@ class SdbStream {
             if (left <= 0) {
                 throw new SdbError(`Timeout reading sdb stream ${this.service}`);
             }
+            let timer: NodeJS.Timeout | undefined;
             const chunk = await Promise.race([
                 this.nextChunk(),
-                sleep(left).then(() => 'TIMEOUT' as const),
-            ]);
+                new Promise<'TIMEOUT'>((resolve) => {
+                    timer = setTimeout(() => resolve('TIMEOUT'), left);
+                }),
+            ]).finally(() => {
+                if (timer) {
+                    clearTimeout(timer);
+                }
+            });
             if (chunk === 'TIMEOUT') {
                 throw new SdbError(`Timeout reading sdb stream ${this.service}`);
             }
@@ -274,10 +281,17 @@ class SdbStream {
             if (left <= 0) {
                 throw new SdbError(`Timeout reading ${size} bytes from sdb`);
             }
+            let timer: NodeJS.Timeout | undefined;
             const chunk = await Promise.race([
                 this.nextChunk(),
-                sleep(left).then(() => 'TIMEOUT' as const),
-            ]);
+                new Promise<'TIMEOUT'>((resolve) => {
+                    timer = setTimeout(() => resolve('TIMEOUT'), left);
+                }),
+            ]).finally(() => {
+                if (timer) {
+                    clearTimeout(timer);
+                }
+            });
             if (chunk === 'TIMEOUT') {
                 throw new SdbError(`Timeout reading ${size} bytes from sdb`);
             }
@@ -620,7 +634,7 @@ export class SdbClient {
         }
     }
 
-    async install(pkgBytes: Buffer, appId: string, deviceProfile?: Buffer): Promise<InstallResult> {
+    async install(pkgBytes: Buffer, appId: string, deviceProfile?: Buffer, ext: '.wgt' | '.tpk' = '.wgt'): Promise<InstallResult> {
         const facts = await this.capability();
         const toolPath = facts.sdk_toolpath || DEFAULT_TOOL_PATH;
         const version = parseTizenVersion(facts.platform_version || '');
@@ -628,7 +642,7 @@ export class SdbClient {
             const folder = version && version[0] >= 3 ? toolPath : DEVELOPER_HOME;
             await this.push(deviceProfile, `${folder}/${DEVICE_PROFILE_FILE}`);
         }
-        const remotePath = `${toolPath}/samstream-install.wgt`;
+        const remotePath = `${toolPath}/samstream-install${ext}`;
         await this.push(pkgBytes, remotePath);
         const output = await this.shell(`0 vd_appinstall ${appId} ${remotePath}`);
         const lines = output

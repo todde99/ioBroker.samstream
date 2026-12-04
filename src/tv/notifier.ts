@@ -90,8 +90,8 @@ export async function postNativeNotification(
     if (!secret) {
         return { ok: false, error: 'Kein Notifier-Secret (tv_secret / shared.key) konfiguriert.' };
     }
-    const url = buildSignedNotifyUrl(host, secret, title, content, options);
     try {
+        const url = buildSignedNotifyUrl(host, secret, title, content, options);
         const resp = await fetch(url, {
             method: 'GET',
             signal: AbortSignal.timeout(TIMEOUT_MS),
