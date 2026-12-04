@@ -245,12 +245,21 @@ async function plainRequest(
             }, timeoutMs);
 
             sock.on('message', (msg) => {
-                clearTimeout(timer);
+                let reply: UdpReply;
                 try {
-                    resolve(parseCoap(Buffer.from(msg)));
+                    reply = parseCoap(Buffer.from(msg));
                 } catch {
-                    resolve(null);
+                    return;
                 }
+                if (reply.code === EMPTY) {
+                    return; // Wait for the separate CoAP response
+                }
+                if (reply.msgType === CON) {
+                    const ack = Buffer.concat([Buffer.from([0x60, 0x00]), reply.messageId]);
+                    sock.send(ack, 0, ack.length, PLAIN_PORT, ip, () => undefined);
+                }
+                clearTimeout(timer);
+                resolve(reply);
             });
             sock.on('error', () => {
                 clearTimeout(timer);
@@ -352,10 +361,14 @@ export async function discover(ip: string): Promise<{ securePort: number; device
 /** Ask the TV to display its Random-PIN (plain CoAP `oxmsel=1`). */
 export async function triggerPin(ip: string): Promise<void> {
     const payload = cbor.dumps({ oxmsel: 1 });
+    let lastCode: number | null = null;
     for (let i = 0; i < 3; i++) {
         const reply = await plainRequest(ip, DOXM, POST, payload);
-        if (reply && isSuccess(reply.code)) {
-            return;
+        if (reply) {
+            if (isSuccess(reply.code)) {
+                return;
+            }
+            lastCode = reply.code;
         }
     }
     const doxm = await plainRequest(ip, DOXM, GET);
@@ -363,7 +376,8 @@ export async function triggerPin(ip: string): Promise<void> {
     if (body && typeof body === 'object' && (body as Record<string, unknown>).owned === true) {
         throw new OcfTvOwnedError('the TV already has an owner (SmartThings); remove it there first');
     }
-    throw new OcfOnboardError('the TV did not accept the PIN request; wake it and try again');
+    const detail = lastCode !== null ? ` (CoAP ${codeText(lastCode)})` : ' (no reply)';
+    throw new OcfOnboardError(`the TV did not accept the PIN request${detail}; wake it and try again`);
 }
 
 async function openSecure(
