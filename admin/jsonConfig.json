@@ -1,0 +1,228 @@
+{
+  "i18n": true,
+  "type": "tabs",
+  "items": {
+    "tabTv": {
+      "type": "panel",
+      "label": "TV-Verbindung",
+      "items": {
+        "host": {
+          "type": "text",
+          "label": "TV IP-Adresse / Hostname",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "mac": {
+          "type": "text",
+          "label": "MAC-Adresse (für Wake-on-LAN)",
+          "placeholder": "aa:bb:cc:dd:ee:ff",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "wolTarget": {
+          "type": "text",
+          "label": "WoL Broadcast-Ziel",
+          "default": "255.255.255.255",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "clientName": {
+          "type": "text",
+          "label": "Client-Name auf dem TV",
+          "default": "ioBroker Samstream",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "pollInterval": {
+          "type": "number",
+          "label": "Polling-Intervall (Sekunden)",
+          "min": 5,
+          "max": 300,
+          "default": 15,
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "token": {
+          "type": "password",
+          "label": "Pairing-Token (automatisch beim Pairing gesetzt)",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "btnPair": {
+          "type": "sendTo",
+          "label": "TV koppeln (Pairing-Dialog auf TV bestätigen)",
+          "command": "pair",
+          "jsonData": "{\"host\": \"${data.host}\", \"clientName\": \"${data.clientName}\"}",
+          "useAlive": true,
+          "variant": "contained",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        }
+      }
+    },
+    "tabOcf": {
+      "type": "panel",
+      "label": "Lokales OCF (SmartThings ohne Cloud)",
+      "items": {
+        "ocfEnabled": {
+          "type": "checkbox",
+          "label": "Lokalen OCF-Cloud-Server aktivieren",
+          "sm": 12
+        },
+        "ocfPort": {
+          "type": "number",
+          "label": "OCF TLS-Port",
+          "default": 5684,
+          "min": 1024,
+          "max": 65535,
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "hidden": "!data.ocfEnabled"
+        },
+        "ocfLocalIp": {
+          "type": "text",
+          "label": "Eigene LAN-IP des ioBroker-Hosts (für TV-Rückverbindung)",
+          "placeholder": "Leer lassen für automatische Erkennung",
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "hidden": "!data.ocfEnabled"
+        },
+        "btnTriggerPin": {
+          "type": "sendTo",
+          "label": "1. PIN auf TV anzeigen",
+          "command": "ocfTriggerPin",
+          "jsonData": "{\"host\": \"${data.host}\"}",
+          "useAlive": true,
+          "variant": "outlined",
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "hidden": "!data.ocfEnabled"
+        },
+        "ocfPin": {
+          "type": "text",
+          "label": "2. PIN vom TV eingeben",
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "hidden": "!data.ocfEnabled"
+        },
+        "btnOnboard": {
+          "type": "sendTo",
+          "label": "3. TV für lokales OCF einrichten (Onboard)",
+          "command": "ocfOnboard",
+          "jsonData": "{\"host\": \"${data.host}\", \"pin\": \"${data.ocfPin}\"}",
+          "useAlive": true,
+          "variant": "contained",
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "hidden": "!data.ocfEnabled"
+        },
+        "btnRelease": {
+          "type": "sendTo",
+          "label": "TV wieder an SmartThings freigeben (Release)",
+          "command": "ocfRelease",
+          "jsonData": "{\"host\": \"${data.host}\"}",
+          "useAlive": true,
+          "variant": "outlined",
+          "color": "secondary",
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "hidden": "!data.ocfEnabled"
+        }
+      }
+    },
+    "tabNotify": {
+      "type": "panel",
+      "label": "Benachrichtigungen",
+      "items": {
+        "notifierSecret": {
+          "type": "password",
+          "label": "Notifier-Secret (tv_secret / res/shared.key der Samstream-TV-App)",
+          "sm": 12,
+          "md": 6,
+          "lg": 6
+        },
+        "notifierPort": {
+          "type": "number",
+          "label": "Notifier-Port auf dem TV",
+          "default": 8181,
+          "min": 1024,
+          "max": 65535,
+          "sm": 12,
+          "md": 6,
+          "lg": 3
+        },
+        "btnTestNotify": {
+          "type": "sendTo",
+          "label": "Test-Benachrichtigung an TV senden",
+          "command": "testNotification",
+          "jsonData": "{\"host\": \"${data.host}\", \"notifierSecret\": \"${data.notifierSecret}\", \"notifierPort\": ${data.notifierPort || 8181}}",
+          "useAlive": true,
+          "variant": "contained",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        }
+      }
+    },
+    "tabSdb": {
+      "type": "panel",
+      "label": "TV-App (SDB & Signierung)",
+      "items": {
+        "btnStartSignIn": {
+          "type": "sendTo",
+          "label": "1. Samsung-Login starten (Port 4794)",
+          "command": "sdbStartSignIn",
+          "jsonData": "{}",
+          "useAlive": true,
+          "variant": "outlined",
+          "sm": 12,
+          "md": 6,
+          "lg": 4
+        },
+        "sdbCallbackBody": {
+          "type": "text",
+          "label": "Alternativ: Callback-Body / JSON einfügen (falls Browser nicht auf localhost:4794 läuft)",
+          "sm": 12,
+          "md": 6,
+          "lg": 8
+        },
+        "btnInstallApps": {
+          "type": "sendTo",
+          "label": "2. Signieren & Samstream-Apps auf TV installieren (Developer Mode)",
+          "command": "sdbInstallApps",
+          "jsonData": "{\"host\": \"${data.host}\", \"sdbCallbackBody\": \"${data.sdbCallbackBody}\"}",
+          "useAlive": true,
+          "variant": "contained",
+          "sm": 12,
+          "md": 6,
+          "lg": 6
+        },
+        "btnUninstallApps": {
+          "type": "sendTo",
+          "label": "Samstream-Apps vom TV deinstallieren",
+          "command": "sdbUninstallApps",
+          "jsonData": "{\"host\": \"${data.host}\"}",
+          "useAlive": true,
+          "variant": "outlined",
+          "color": "secondary",
+          "sm": 12,
+          "md": 6,
+          "lg": 6
+        }
+      }
+    }
+  }
+}

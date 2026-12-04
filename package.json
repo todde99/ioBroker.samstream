@@ -1,0 +1,32 @@
+{
+  "name": "iobroker.samstream",
+  "version": "0.1.0",
+  "description": "Control Samsung Tizen 9+ TVs in ioBroker with WebSocket, REST, UPnP, WoL, and local OCF (SmartThings protocol without cloud)",
+  "author": {
+    "name": "ioBroker.samstream contributors"
+  },
+  "license": "Apache-2.0",
+  "main": "build/main.js",
+  "types": "build/main.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc",
+    "watch": "tsc --watch",
+    "check": "tsc --noEmit",
+    "test": "node --test build/**/*.test.js"
+  },
+  "dependencies": {
+    "@iobroker/adapter-core": "^3.2.2",
+    "@peculiar/x509": "^1.14.0",
+    "@types/adm-zip": "^0.5.7",
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "adm-zip": "^0.5.16",
+    "typescript": "^5.7.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {}
+}

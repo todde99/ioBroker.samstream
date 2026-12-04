@@ -1,0 +1,164 @@
+{
+  "common": {
+    "name": "samstream",
+    "version": "0.1.0",
+    "news": {
+      "0.1.0": {
+        "en": "Initial release: Samsung Tizen 9+ TV control and local OCF server",
+        "de": "Erste Version: Samsung Tizen 9+ TV-Steuerung und lokaler OCF-Server"
+      }
+    },
+    "titleLang": {
+      "en": "Samstream (Samsung Tizen TV)",
+      "de": "Samstream (Samsung Tizen TV)"
+    },
+    "desc": {
+      "en": "Control Samsung Tizen TVs (including Tizen 9+) via WebSocket, REST, UPnP, WoL, and optional local OCF (SmartThings protocol without cloud)",
+      "de": "Steuerung von Samsung Tizen TVs (inkl. Tizen 9+) per WebSocket, REST, UPnP, WoL und optionalem lokalem OCF (SmartThings-Protokoll ohne Cloud)"
+    },
+    "authors": [
+      "Mrslimon (original samstream)",
+      "ioBroker.samstream contributors"
+    ],
+    "keywords": [
+      "samsung",
+      "tizen",
+      "tv",
+      "ocf",
+      "smartthings",
+      "samstream"
+    ],
+    "licenseInformation": {
+      "license": "Apache-2.0",
+      "type": "free"
+    },
+    "platform": "Javascript/Node.js",
+    "icon": "samstream.png",
+    "enabled": true,
+    "extIcon": "https://raw.githubusercontent.com/Mrslimon/samstream/main/custom_components/samstream/brand/icon@2x.png",
+    "readme": "https://github.com/Mrslimon/samstream/blob/main/README.md",
+    "loglevel": "info",
+    "tier": 2,
+    "mode": "daemon",
+    "type": "multimedia",
+    "compact": true,
+    "connectionType": "local",
+    "dataSource": "push",
+    "adminUI": {
+      "config": "json"
+    },
+    "messagebox": true,
+    "dependencies": [
+      {
+        "js-controller": ">=6.0.0"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=6.0.0"
+      }
+    ]
+  },
+  "native": {
+    "host": "",
+    "mac": "",
+    "wolTarget": "255.255.255.255",
+    "clientName": "ioBroker Samstream",
+    "token": "",
+    "pollInterval": 15,
+    "ocfEnabled": false,
+    "ocfPort": 5684,
+    "ocfLocalIp": "",
+    "ocfPin": "",
+    "ocfCloudUuid": "",
+    "ocfCaCertPem": "",
+    "ocfCaKeyPem": "",
+    "ocfAccessToken": "",
+    "ocfDeviceUuid": "",
+    "ocfObtUuid": "",
+    "ocfOwnerPskHex": "",
+    "ocfSecurePort": 0,
+    "notifierSecret": "",
+    "notifierPort": 8181,
+    "sdbKeyPem": "",
+    "sdbDuid": "",
+    "certKeyPem": "",
+    "authorChainJson": "",
+    "distributorChainJson": "",
+    "deviceProfileBase64": "",
+    "samsungAccountJson": "",
+    "sdbCallbackBody": ""
+  },
+  "encryptedNative": [
+    "token",
+    "ocfCaKeyPem",
+    "ocfAccessToken",
+    "ocfOwnerPskHex",
+    "notifierSecret",
+    "sdbKeyPem",
+    "certKeyPem",
+    "samsungAccountJson",
+    "sdbCallbackBody"
+  ],
+  "protectedNative": [
+    "token",
+    "ocfCaKeyPem",
+    "ocfAccessToken",
+    "ocfOwnerPskHex",
+    "notifierSecret",
+    "sdbKeyPem",
+    "certKeyPem",
+    "samsungAccountJson",
+    "sdbCallbackBody"
+  ],
+  "objects": [],
+  "instanceObjects": [
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": "Information"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "role": "indicator.connected",
+        "name": "TV reachable / connected",
+        "type": "boolean",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.ocfConnected",
+      "type": "state",
+      "common": {
+        "role": "indicator.connected",
+        "name": "Local OCF Cloud connected",
+        "type": "boolean",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.notifierAlive",
+      "type": "state",
+      "common": {
+        "role": "indicator.connected",
+        "name": "Native TV Notifier App reachable (:8181)",
+        "type": "boolean",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    }
+  ]
+}
