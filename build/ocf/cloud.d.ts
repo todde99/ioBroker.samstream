@@ -1,0 +1,98 @@
+import tls from 'node:tls';
+import { type CoapMessage } from './coap-tcp.js';
+import { type OcfTvState } from './state.js';
+export type CloudListener = (device: CloudDevice) => void;
+export declare class CloudDevice {
+    deviceId: string | null;
+    private readonly token;
+    private readonly notify;
+    state: OcfTvState;
+    host: string | null;
+    lastSeen: number | null;
+    private session;
+    private connectedWaiters;
+    private lastRead;
+    constructor(token: string, notify: CloudListener, deviceId?: string | null);
+    get connected(): boolean;
+    drop(): void;
+    tokenMatches(candidate: string): boolean;
+    attach(session: OcfSession): void;
+    detach(session: OcfSession): void;
+    updateResource(href: string, body: unknown): void;
+    waitToRead(): Promise<void>;
+    private waitConnected;
+    request(code: number, href: string, body?: unknown, timeoutMs?: number): Promise<[number, unknown]>;
+    get(href: string): Promise<unknown>;
+    post(href: string, body: Record<string, unknown>): Promise<number>;
+    setPower(on: boolean): Promise<number>;
+    setVolume(level: number): Promise<number>;
+    setMute(muted: boolean): Promise<number>;
+    selectInput(sourceId: string): Promise<number>;
+    setPictureMode(modeId: string): Promise<number>;
+    setSoundMode(modeId: string): Promise<number>;
+    setSoundOutput(outputId: string): Promise<number>;
+    sendKey(key: string): Promise<number>;
+    launchApp(appId: string): Promise<number>;
+    artModeOn(): Promise<number>;
+    restartAgent(): Promise<void>;
+}
+declare class OcfSession {
+    private readonly cloud;
+    private readonly socket;
+    readonly peer: string;
+    private readonly frames;
+    private readonly pending;
+    private readonly observed;
+    private readonly unpushed;
+    private readonly reads;
+    private observeSeq;
+    private device;
+    private authTimer;
+    private idleTimer;
+    private refreshTimer;
+    private closed;
+    constructor(cloud: OcfCloud, socket: tls.TLSSocket);
+    private resetIdle;
+    private sendPing;
+    close(): void;
+    private cleanup;
+    private send;
+    private reply;
+    request(code: number, href: string, body?: unknown, timeoutMs?: number): Promise<CoapMessage>;
+    private observeState;
+    private readAgain;
+    private startKeeper;
+    private authorise;
+    private onRequest;
+    private onAccount;
+    private onResponse;
+    private dispatch;
+}
+/** Local OCF Cloud TLS server (CoAP over TCP). */
+export declare class OcfCloud {
+    readonly cloudUuid: string;
+    readonly cis: string;
+    private readonly caDer;
+    private readonly chainPem;
+    private readonly keyPem;
+    private readonly listener?;
+    readonly devices: Map<string, CloudDevice>;
+    private readonly sessions;
+    private server;
+    constructor(options: {
+        chainPem: string;
+        keyPem: string;
+        cloudUuid: string;
+        caDer: Buffer;
+        cis: string;
+        listener?: CloudListener;
+    });
+    allow(key: string, token: string, deviceId?: string | null): CloudDevice;
+    match(deviceId: string, token: string): CloudDevice | null;
+    forget(key: string): void;
+    signUpReply(body: unknown): Record<string, unknown>;
+    removeSession(session: OcfSession): void;
+    start(port: number, host?: string): Promise<void>;
+    stop(): Promise<void>;
+}
+export {};
