@@ -48,7 +48,7 @@ export function prf(secret: Buffer, label: Buffer, seed: Buffer, length: number)
     const fullSeed = Buffer.concat([label, seed]);
     const chunks: Buffer[] = [];
     let total = 0;
-    let block = fullSeed;
+    let block: Buffer = fullSeed;
     while (total < length) {
         block = hmacSha256(secret, block);
         const out = hmacSha256(secret, Buffer.concat([block, fullSeed]));
@@ -119,20 +119,20 @@ export class DtlsPskClient {
     private waiters: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
     private records: Array<[number, Buffer]> = [];
 
-    private clientRandom = Buffer.alloc(0);
-    private serverRandom = Buffer.alloc(0);
-    private serverPoint = Buffer.alloc(0);
-    private masterSecret = Buffer.alloc(0);
+    private clientRandom: Buffer = Buffer.alloc(0);
+    private serverRandom: Buffer = Buffer.alloc(0);
+    private serverPoint: Buffer = Buffer.alloc(0);
+    private masterSecret: Buffer = Buffer.alloc(0);
     private handshakeSeq = 0;
     private transcript: Buffer[] = [];
-    private flight = Buffer.alloc(0);
+    private flight: Buffer = Buffer.alloc(0);
 
     private sendEpoch = 0;
     private sendSeq = [0, 0];
-    private clientMac = Buffer.alloc(0);
-    private serverMac = Buffer.alloc(0);
-    private clientKey = Buffer.alloc(0);
-    private serverKey = Buffer.alloc(0);
+    private clientMac: Buffer = Buffer.alloc(0);
+    private serverMac: Buffer = Buffer.alloc(0);
+    private clientKey: Buffer = Buffer.alloc(0);
+    private serverKey: Buffer = Buffer.alloc(0);
 
     constructor(
         ip: string,
@@ -422,7 +422,7 @@ export class DtlsPskClient {
         const epoch = this.sendEpoch;
         const seq = this.sendSeq[epoch];
         this.sendSeq[epoch] += 1;
-        let payload = fragment;
+        let payload: Buffer = fragment;
         if (epoch >= 1 && contentType !== CHANGE_CIPHER_SPEC) {
             payload = this.encrypt(contentType, epoch, seq, fragment);
         }

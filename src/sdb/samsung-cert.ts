@@ -6,7 +6,7 @@ import * as x509 from '@peculiar/x509';
 import { SamstreamError } from '../tv/constants.js';
 import type { SigningIdentity } from './signing.js';
 
-x509.cryptoProvider.set(crypto.webcrypto as unknown as Parameters<typeof x509.cryptoProvider.set>[0]);
+x509.cryptoProvider.set(crypto.webcrypto as unknown as globalThis.Crypto);
 
 const SIGN_IN_GATE = 'https://account.samsung.com/accounts/be1dce529476c1a6d407c4c7578c31bd/signInGate';
 const CLIENT_ID = 'v285zxnl3h';

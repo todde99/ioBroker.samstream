@@ -348,7 +348,7 @@ class OcfSession {
         if (observe) {
             options.push([OBSERVE, uintBytes(this.observeSeq++)]);
         }
-        let payload = Buffer.alloc(0);
+        let payload: Buffer = Buffer.alloc(0);
         if (body !== null && body !== undefined) {
             options.push([CONTENT_FORMAT, Buffer.from([CBOR_FORMAT])]);
             payload = cbor.dumps(body);
@@ -363,7 +363,7 @@ class OcfSession {
         const token = crypto.randomBytes(4);
         const tokenHex = token.toString('hex');
         const options = pathOptions(href);
-        let payload = Buffer.alloc(0);
+        let payload: Buffer = Buffer.alloc(0);
         if (body !== null && body !== undefined) {
             options.push([CONTENT_FORMAT, Buffer.from([CBOR_FORMAT])]);
             payload = cbor.dumps(body);

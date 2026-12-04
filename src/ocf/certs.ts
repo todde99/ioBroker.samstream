@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import net from 'node:net';
 import * as x509 from '@peculiar/x509';
 
-x509.cryptoProvider.set(crypto.webcrypto as unknown as Parameters<typeof x509.cryptoProvider.set>[0]);
+x509.cryptoProvider.set(crypto.webcrypto as unknown as globalThis.Crypto);
 
 const CA_NAME = 'Samstream Local Cloud CA';
 const TEN_YEARS_MS = 3650 * 24 * 60 * 60 * 1000;
