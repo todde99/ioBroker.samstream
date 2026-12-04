@@ -275,7 +275,7 @@ class SdbStream {
 
     async readExactly(size: number, timeoutMs: number): Promise<Buffer> {
         const deadline = Date.now() + timeoutMs;
-        let buf = Buffer.alloc(0);
+        let buf: Buffer = Buffer.alloc(0);
         while (buf.length < size) {
             const left = deadline - Date.now();
             if (left <= 0) {
@@ -315,7 +315,7 @@ export class SdbClient {
     private readonly timeoutMs: number;
 
     private socket: net.Socket | null = null;
-    private rxBuffer = Buffer.alloc(0);
+    private rxBuffer: Buffer = Buffer.alloc(0);
     private maxData = 4096;
     private streams = new Map<number, SdbStream>();
     private nextId = 1;
