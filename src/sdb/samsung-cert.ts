@@ -6,7 +6,7 @@ import * as x509 from '@peculiar/x509';
 import { SamstreamError } from '../tv/constants.js';
 import type { SigningIdentity } from './signing.js';
 
-x509.cryptoProvider.set(crypto.webcrypto as Crypto);
+x509.cryptoProvider.set(crypto.webcrypto as unknown as Parameters<typeof x509.cryptoProvider.set>[0]);
 
 const SIGN_IN_GATE = 'https://account.samsung.com/accounts/be1dce529476c1a6d407c4c7578c31bd/signInGate';
 const CLIENT_ID = 'v285zxnl3h';
@@ -108,7 +108,7 @@ function pemToDer(pem: string): Buffer {
 async function importRsaKeyPair(privateKeyPem: string): Promise<CryptoKeyPair> {
     const priv = await crypto.webcrypto.subtle.importKey(
         'pkcs8',
-        pemToDer(privateKeyPem),
+        new Uint8Array(pemToDer(privateKeyPem)),
         { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
         true,
         ['sign'],
@@ -116,7 +116,7 @@ async function importRsaKeyPair(privateKeyPem: string): Promise<CryptoKeyPair> {
     const pubSpki = crypto.createPublicKey(privateKeyPem).export({ type: 'spki', format: 'der' });
     const pub = await crypto.webcrypto.subtle.importKey(
         'spki',
-        pubSpki,
+        new Uint8Array(pubSpki),
         { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
         true,
         ['verify'],

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import net from 'node:net';
 import * as x509 from '@peculiar/x509';
 
-x509.cryptoProvider.set(crypto.webcrypto as Crypto);
+x509.cryptoProvider.set(crypto.webcrypto as unknown as Parameters<typeof x509.cryptoProvider.set>[0]);
 
 const CA_NAME = 'Samstream Local Cloud CA';
 const TEN_YEARS_MS = 3650 * 24 * 60 * 60 * 1000;
@@ -79,7 +79,7 @@ export async function issueServerCertificate(
     const caCert = new x509.X509Certificate(identity.caCertPem);
     const caPrivateKey = await crypto.webcrypto.subtle.importKey(
         'pkcs8',
-        pemToDer(identity.caKeyPem),
+        new Uint8Array(pemToDer(identity.caKeyPem)),
         { name: 'ECDSA', namedCurve: 'P-256' },
         true,
         ['sign'],
