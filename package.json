@@ -12,6 +12,8 @@
     "samsung",
     "tizen",
     "tv",
+    "ocf",
+    "smartthings",
     "samstream"
   ],
   "repository": {
